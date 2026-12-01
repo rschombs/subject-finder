@@ -49,6 +49,21 @@
   }
   h1 span { color: var(--accent); }
   .tagline { color: var(--muted); font-size: 0.95rem; margin: 0; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .sound-toggle {
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  .sound-toggle:hover { background: var(--accent-soft); }
+  .sound-toggle:focus-visible { outline: 3px solid #9fbcd8; outline-offset: 2px; }
+  .sound-toggle[aria-pressed="false"] { color: var(--muted); }
 
   .card {
     background: var(--card);
@@ -223,7 +238,10 @@
 <div class="wrap">
   <header>
     <h1>Simple Subject <span>Trainer</span></h1>
-    <p class="tagline">SAT grammar practice</p>
+    <div class="header-right">
+      <p class="tagline">SAT grammar practice</p>
+      <button type="button" class="sound-toggle" id="soundBtn" aria-pressed="true">Sound: On</button>
+    </div>
   </header>
 
   <!-- Practice screen -->
@@ -617,6 +635,42 @@ function splitToken(token) {
   return { lead: m[1], word: m[2], trail: m[3] };
 }
 
+// ---------- Sound ----------
+// A short two-note chime generated with the Web Audio API (no audio files needed).
+let audioCtx = null;
+let soundOn = true;
+try { soundOn = localStorage.getItem("sst-sound") !== "off"; } catch (e) {}
+
+function playCorrectSound() {
+  if (!soundOn) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    [[659.25, 0], [987.77, 0.11]].forEach(([freq, delay]) => { // E5 then B5
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t = now + delay;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    });
+  } catch (e) { /* sound is optional; ignore failures */ }
+}
+
+function renderSoundBtn() {
+  const btn = document.getElementById("soundBtn");
+  btn.textContent = soundOn ? "Sound: On" : "Sound: Off";
+  btn.setAttribute("aria-pressed", String(soundOn));
+}
+
 function pct(a, b) { return b === 0 ? null : Math.round((a / b) * 100); }
 
 function updateStats() {
@@ -711,6 +765,7 @@ function choose(i, btn) {
     state.solved = true;
     btn.classList.add("correct");
     btn.setAttribute("aria-label", btn.textContent + " (correct)");
+    playCorrectSound();
     state.completed++;
     if (state.wrongPicks.size === 0) {
       state.firstTry++;
@@ -792,6 +847,12 @@ function restart() {
 
 els.nextBtn.addEventListener("click", next);
 els.againBtn.addEventListener("click", restart);
+document.getElementById("soundBtn").addEventListener("click", () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem("sst-sound", soundOn ? "on" : "off"); } catch (e) {}
+  renderSoundBtn();
+});
+renderSoundBtn();
 renderQuestion();
 </script>
 </body>
