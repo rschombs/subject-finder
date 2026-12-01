@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Subject Trainer</title>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --ink: #1f2a37;
+    --muted: #5b6676;
+    --line: #e3e0d8;
+    --accent: #2f5d8a;
+    --accent-soft: #e6eef6;
+    --good: #23824f;
+    --good-soft: #e3f4ea;
+    --bad: #b8433a;
+    --bad-soft: #fbe8e6;
+    --hint: #8a6a12;
+    --hint-soft: #fbf3dc;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  h1 {
+    font-size: 1.6rem;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  h1 span { color: var(--accent); }
+  .tagline { color: var(--muted); font-size: 0.95rem; margin: 0; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03), 0 6px 24px rgba(31,42,55,0.05);
+  }
+
+  /* Progress */
+  .progress-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.95rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .progress-row strong { color: var(--ink); }
+  .bar {
+    height: 10px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar > div {
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 16px 0 0;
+  }
+  .stat {
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .stat .num { font-size: 1.25rem; font-weight: 700; display: block; }
+  .stat .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  /* Question */
+  .instructions {
+    margin: 24px 0 4px;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .convention {
+    margin: 0 0 16px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .sentence {
+    font-size: clamp(1.2rem, 2.6vw, 1.55rem);
+    line-height: 2.1;
+    font-family: Georgia, "Times New Roman", serif;
+    padding: 18px 8px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .word {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 0 4px;
+    margin: 0 -1px;
+    cursor: pointer;
+    line-height: 1.5;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .word:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: #c3d4e6;
+  }
+  .word:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .word.wrong {
+    background: var(--bad-soft);
+    border-color: var(--bad);
+    color: var(--bad);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .word.correct {
+    background: var(--good-soft);
+    border-color: var(--good);
+    color: var(--good);
+    font-weight: 700;
+  }
+  .word:disabled { cursor: default; }
+  .word:disabled:not(.correct):not(.wrong) { color: inherit; }
+  .punct { white-space: pre; }
+
+  /* Feedback */
+  .feedback {
+    min-height: 64px;
+    margin-top: 18px;
+  }
+  .msg {
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+  }
+  .msg.good { background: var(--good-soft); color: #18603a; }
+  .msg.bad  { background: var(--bad-soft); color: #8e2f28; }
+  .msg.hint { background: var(--hint-soft); color: #6b520c; }
+  .msg .title { font-weight: 700; display: block; }
+  .msg p { margin: 4px 0 0; }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+  .btn {
+    font: inherit;
+    font-weight: 600;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 22px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.05s ease;
+  }
+  .btn:hover:not(:disabled) { background: #244a6f; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:focus-visible { outline: 3px solid #9fbcd8; outline-offset: 2px; }
+  .btn:disabled {
+    background: #c9cfd6;
+    color: #f4f5f7;
+    cursor: not-allowed;
+  }
+
+  /* Results */
+  .results { text-align: center; padding: 16px 0 8px; }
+  .results h2 { margin: 0 0 6px; font-size: 1.6rem; }
+  .results .big {
+    font-size: 3.2rem;
+    font-weight: 800;
+    color: var(--accent);
+    margin: 12px 0 0;
+    line-height: 1.1;
+  }
+  .results .sub { color: var(--muted); margin: 0 0 20px; }
+  .results .stats { max-width: 520px; margin: 0 auto 24px; }
+  .results p.cheer { max-width: 520px; margin: 0 auto 24px; }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 560px) {
+    .card { padding: 18px 14px; }
+    .stat .num { font-size: 1.05rem; }
+    .stat .lbl { font-size: 0.68rem; }
+    .sentence { padding: 14px 2px; line-height: 2.2; }
+    .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Simple Subject <span>Trainer</span></h1>
+    <p class="tagline">SAT grammar practice</p>
+  </header>
+
+  <!-- Practice screen -->
+  <main id="practice" class="card">
+    <div class="progress-row">
+      <span>Question <strong id="qNum">1</strong> of <strong id="qTotal">50</strong></span>
+      <span id="attemptInfo"></span>
+    </div>
+    <div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" id="barWrap">
+      <div id="bar"></div>
+    </div>
+
+    <div class="stats" aria-label="Score">
+      <div class="stat"><span class="num" id="statFirst">0</span><span class="lbl">First-try correct</span></div>
+      <div class="stat"><span class="num" id="statStreak">0</span><span class="lbl">Current streak</span></div>
+      <div class="stat"><span class="num" id="statPct">&ndash;</span><span class="lbl">First-try accuracy</span></div>
+    </div>
+
+    <p class="instructions" id="instructions">Click the simple subject.</p>
+    <p class="convention">Find the main clause's subject: the single key noun, pronoun, or gerund that the main verb is about. Ignore modifiers, prepositional phrases, appositives, and dependent clauses.</p>
+
+    <div class="sentence" id="sentence" role="group" aria-labelledby="instructions"></div>
+
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+
+    <div class="actions">
+      <button class="btn" id="nextBtn" disabled>Next Sentence &rarr;</button>
+    </div>
+  </main>
+
+  <!-- Results screen -->
+  <section id="results" class="card hidden" aria-live="polite">
+    <div class="results">
+      <h2 id="resTitle">Session complete!</h2>
+      <p class="big" id="resPct">0%</p>
+      <p class="sub">first-attempt accuracy</p>
+      <div class="stats">
+        <div class="stat"><span class="num" id="resDone">0</span><span class="lbl">Completed</span></div>
+        <div class="stat"><span class="num" id="resFirst">0</span><span class="lbl">First-try correct</span></div>
+        <div class="stat"><span class="num" id="resBest">0</span><span class="lbl">Best streak</span></div>
+      </div>
+      <p class="cheer" id="resMsg"></p>
+      <button class="btn" id="againBtn">Practice Again</button>
+    </div>
+  </section>
+</div>
+
+<script>
+/*
+  CONVENTION
+  - Sentences are split on single spaces; answerIndex is the zero-based index of
+    that whitespace-separated token. Punctuation attached to a token is displayed
+    outside the clickable button and never affects validation.
+  - The simple subject is the one head word of the MAIN clause's complete subject:
+    a noun, pronoun, or gerund. Modifiers, objects of prepositions, appositives,
+    and subjects of dependent clauses are never correct.
+  - In "There + verb" sentences, "There" is an expletive; the real subject follows the verb.
+  - In questions and inverted sentences, the subject is found by restoring normal
+    subject-verb order.
+  - Indefinite pronouns followed by "of" phrases (One of..., Each of...) take the
+    pronoun as the subject; the noun in the "of" phrase is an object of the preposition.
+*/
+const QUESTIONS = [
+  { id: 1,
+    sentence: "Among the many reasons that the committee cited for postponing the vote, the lack of reliable data from the rural districts was the most frequently mentioned.",
+    answerIndex: 13,
+    hint: "Skip the long introductory phrase that ends with the comma. What was the most frequently mentioned?",
+    explanation: "“Lack” is the simple subject of the main verb “was.” The sentence opens with a prepositional phrase (“Among the many reasons…”), “committee” is the subject of the relative clause “that the committee cited,” and “data” is only the object of the preposition “of.”" },
+
+  { id: 2,
+    sentence: "Hidden beneath the floorboards of the abandoned farmhouse, which had stood empty since the drought of 1934, was a tin box filled with letters that no one had ever read.",
+    answerIndex: 20,
+    hint: "This sentence is inverted. Rewrite it in normal order: “A ____ was hidden beneath the floorboards.”",
+    explanation: "“Box” is the simple subject. In normal order the sentence reads “A tin box … was hidden beneath the floorboards.” “Farmhouse” is the object of a preposition, and “which” and “one” are subjects of dependent clauses." },
+
+  { id: 3,
+    sentence: "Reading the novels of nineteenth-century authors, whose sentences often stretch across entire paragraphs, requires a patience that many modern readers have never developed.",
+    answerIndex: 0,
+    hint: "The main verb is “requires.” What activity requires patience? The subject may be an -ing word.",
+    explanation: "“Reading” is a gerund (a verb form acting as a noun) and the simple subject of “requires.” “Novels” is the gerund’s object, “sentences” is the subject of the relative clause beginning with “whose,” and “readers” is the subject of the clause “that many modern readers have never developed.”" },
+
+  { id: 4,
+    sentence: "There remain, despite decades of careful research by historians on three continents, several unanswered questions about the origins of the ancient trade route.",
+    answerIndex: 14,
+    hint: "“There” is never the subject in a “There + verb” sentence. What remains?",
+    explanation: "“Questions” is the simple subject of “remain.” “There” is an expletive, a placeholder that delays the subject until after the verb. “Historians,” “research,” and “origins” all sit inside prepositional phrases." },
+
+  { id: 5,
+    sentence: "One of the paintings that the museum acquired from the estate of the reclusive collector has been identified as a lost work by a Renaissance master.",
+    answerIndex: 0,
+    hint: "How many things have been identified as a lost work: all the paintings, or just a single one of them? Look at the very start of the sentence.",
+    explanation: "“One” is the simple subject; that’s why the verb is singular (“has been identified”). “Of the paintings” is a prepositional phrase, and “museum” is the subject of the relative clause “that the museum acquired.”" },
+
+  { id: 6,
+    sentence: "Why did the council, after months of heated public debate over the proposed highway, suddenly abandon a plan that it had once enthusiastically supported?",
+    answerIndex: 3,
+    hint: "Turn the question into a statement: “The ____ did suddenly abandon a plan.”",
+    explanation: "“Council” is the simple subject of “did … abandon.” In questions, the helping verb (“did”) comes before the subject. “It” is the subject of the relative clause “that it had once enthusiastically supported.”" },
+
+  { id: 7,
+    sentence: "The belief that hard work alone guarantees success, though comforting to many who have achieved prosperity, ignores the role that circumstance and luck often play.",
+    answerIndex: 1,
+    hint: "The main verb is “ignores.” What ignores the role of luck? The answer is an abstract noun.",
+    explanation: "“Belief” is the simple subject of “ignores.” The clause “that hard work alone guarantees success” explains what the belief is; “work” is the subject only of that dependent clause." },
+
+  { id: 8,
+    sentence: "Only after the last of the delegates had departed and the doors of the great hall had been locked did the exhausted organizer allow herself a moment of rest.",
+    answerIndex: 22,
+    hint: "Opening with “Only after…” flips the main clause around. Find the main verb phrase “did … allow.” Who allowed herself a rest?",
+    explanation: "“Organizer” is the simple subject of “did … allow.” A sentence that opens with a limiting phrase such as “Only after…” inverts the subject and helping verb. “Last” and “doors” are subjects of the dependent “after” clause." },
+
+  { id: 9,
+    sentence: "Thus spake the weary sailor to the young traveler, whose patience, worn thin by the long and strange tale, had nearly given way.",
+    answerIndex: 4,
+    hint: "“Spake” is an old form of “spoke.” Who spoke?",
+    explanation: "“Sailor” is the simple subject of the archaic verb “spake.” The sentence is inverted; in normal order: “Thus the weary sailor spake to the young traveler.” “Traveler” is an object of the preposition “to,” and “patience” is the subject of the relative clause." },
+
+  { id: 10,
+    sentence: "Whatever doubts the jury may have harbored at the beginning of the trial, the testimony of the final witness, a soft-spoken pharmacist from the next town, dispelled them entirely.",
+    answerIndex: 14,
+    hint: "The main verb is “dispelled.” What dispelled the doubts? It’s not a person.",
+    explanation: "“Testimony” is the simple subject of “dispelled.” The opening “Whatever doubts … trial” is a dependent clause with its own subject, “jury.” “Witness” is the object of “of,” and “pharmacist” is an appositive renaming the witness." },
+
+  { id: 11,
+    sentence: "Beyond the mountains that frame the northern edge of the valley lies a vast plateau where, according to local legend, wild horses once roamed by the thousands.",
+    answerIndex: 14,
+    hint: "The main verb “lies” comes before its subject. What lies beyond the mountains?",
+    explanation: "“Plateau” is the simple subject of “lies.” In normal order: “A vast plateau lies beyond the mountains.” “Mountains” is the object of “Beyond,” and “horses” is the subject of the dependent “where” clause." },
+
+  { id: 12,
+    sentence: "Each of the scientists who reviewed the controversial study, which claimed to have discovered a new species of deep-sea fish, raised serious concerns about its methodology.",
+    answerIndex: 0,
+    hint: "The noun right after “of” can never be the subject. Look at the word before it.",
+    explanation: "“Each” is the simple subject of “raised.” “Of the scientists” is a prepositional phrase, and the clauses beginning with “who” and “which” are dependent relative clauses." },
+
+  { id: 13,
+    sentence: "Ignoring the advice of experienced climbers, who had warned repeatedly about the approaching storm, proved to be the most dangerous decision the young expedition leader ever made.",
+    answerIndex: 0,
+    hint: "The main verb is “proved.” What proved to be dangerous? The subject is an action.",
+    explanation: "“Ignoring” is a gerund serving as the simple subject of “proved.” The comma after “storm” might suggest an introductory phrase, but no other subject follows; the gerund phrase itself is the subject. “Leader” is the subject of the clause “(that) the young expedition leader ever made.”" },
+
+  { id: 14,
+    sentence: "Not until the final chapter, when the narrator finally reveals the secret he has concealed for three hundred pages, does the reader understand the meaning of the novel's title.",
+    answerIndex: 21,
+    hint: "“Not until…” inverts the main clause. Find “does … understand.” Who understands?",
+    explanation: "“Reader” is the simple subject of “does … understand.” “Narrator” and “he” are subjects of dependent clauses inside the opening phrase." },
+
+  { id: 15,
+    sentence: "The persistence of outdated customs in a society that otherwise prides itself on progress suggests that tradition exerts a stronger pull than most citizens would admit.",
+    answerIndex: 1,
+    hint: "The main verb is “suggests.” What suggests something? Look for an abstract noun near the beginning.",
+    explanation: "“Persistence” is the simple subject of “suggests.” “Customs” and “society” are objects of prepositions, and “tradition” is the subject of the noun clause that follows “suggests.”" },
+
+  { id: 16,
+    sentence: "Seldom have the citizens of this quiet town witnessed a spectacle as extraordinary as the one that unfolded in the square last night.",
+    answerIndex: 3,
+    hint: "“Seldom” inverts the sentence. Who have seldom witnessed a spectacle?",
+    explanation: "“Citizens” is the simple subject of “have … witnessed.” Negative adverbs like “seldom” at the start of a sentence push the helping verb in front of the subject. “Town” is the object of “of.”" },
+
+  { id: 17,
+    sentence: "Long had the old king pondered the prophecy, which foretold that a child born beneath a crimson moon would one day claim his throne.",
+    answerIndex: 4,
+    hint: "This is an old-fashioned inversion: “Long had the ___ pondered…” Who had pondered?",
+    explanation: "“King” is the simple subject of “had pondered.” In modern order: “The old king had long pondered the prophecy.” “Child” is the subject of a clause inside the relative clause." },
+
+  { id: 18,
+    sentence: "The tall stack of unopened letters on the corner of her desk, many of which bore the official seal of the university, was a constant reminder of the decision she had been avoiding.",
+    answerIndex: 2,
+    hint: "The verb is singular (“was”), so the subject must be singular. “Letters” is plural. What was a reminder?",
+    explanation: "“Stack” is the simple subject of “was.” “Letters” is the object of “of,” and “many” is the subject of the relative clause “many of which bore the official seal.”" },
+
+  { id: 19,
+    sentence: "Although the evidence presented by the prosecution seemed overwhelming at first, the defense attorney, through a series of pointed questions, gradually exposed its weaknesses.",
+    answerIndex: 13,
+    hint: "The “Although” clause is dependent. Who exposed the weaknesses? Choose the main noun, not the word describing it.",
+    explanation: "“Attorney” is the simple subject of “exposed.” “Defense” is a noun working as an adjective that tells what kind of attorney. “Evidence” is the subject of the dependent “Although” clause." },
+
+  { id: 20,
+    sentence: "In the quiet hours before dawn, when the city still slept and the streets lay empty, came the first faint rumblings of the earthquake that would reshape the coastline.",
+    answerIndex: 20,
+    hint: "The main verb “came” appears before its subject. What came?",
+    explanation: "“Rumblings” is the simple subject of “came.” In normal order: “The first faint rumblings … came in the quiet hours before dawn.” “City” and “streets” are subjects of the dependent “when” clause, and “earthquake” is the object of “of.”" },
+
+  { id: 21,
+    sentence: "Swimming in the frigid waters of the North Atlantic, even for a few minutes, can lower a person's body temperature to dangerous levels.",
+    answerIndex: 0,
+    hint: "What activity can lower body temperature? No noun after the comma acts as the subject.",
+    explanation: "“Swimming” is a gerund and the simple subject of “can lower.” “Waters” is the object of the preposition “in.”" },
+
+  { id: 22,
+    sentence: "The courage that the young activists displayed in the face of threats from powerful opponents inspired a generation of reformers who would carry on their work for decades.",
+    answerIndex: 1,
+    hint: "The main verb is “inspired.” What inspired a generation? Look for an abstract quality.",
+    explanation: "“Courage” is the simple subject of “inspired.” “Activists” is the subject of the relative clause “that the young activists displayed.”" },
+
+  { id: 23,
+    sentence: "Has anyone on the planning committee, which met three times last week to discuss the festival budget, contacted the vendors whose contracts expire next month?",
+    answerIndex: 1,
+    hint: "Turn the question into a statement: “____ has contacted the vendors.”",
+    explanation: "“Anyone” is the simple subject of “Has … contacted.” It is an indefinite pronoun. “Committee” is the object of “on,” and “contracts” is the subject of the “whose” clause." },
+
+  { id: 24,
+    sentence: "Neither of the two proposals submitted to the board, despite months of revision by teams of skilled engineers, addressed the fundamental problem of rising costs.",
+    answerIndex: 0,
+    hint: "The noun after “of” is never the subject. Which word comes before it?",
+    explanation: "“Neither” is an indefinite pronoun and the simple subject of “addressed.” “Proposals” is the object of the preposition “of.”" },
+
+  { id: 25,
+    sentence: "Here, in the margins of a battered notebook that had passed through the hands of four generations, were the original sketches for the bridge that now bears the family's name.",
+    answerIndex: 20,
+    hint: "“Here”, like “There”, is never the subject. What were in the margins?",
+    explanation: "“Sketches” is the simple subject of “were.” In normal order: “The original sketches … were here.” “Notebook” and “bridge” are objects of prepositions." },
+
+  { id: 26,
+    sentence: "The number of students who choose to study classical languages, once a requirement at nearly every university, has declined steadily over the past century.",
+    answerIndex: 1,
+    hint: "What has declined: the students themselves, or how many of them there are?",
+    explanation: "“Number” is the simple subject of “has declined,” which is why the verb is singular. “Students” is the object of “of” and “who” begins a relative clause." },
+
+  { id: 27,
+    sentence: "Her refusal to compromise on matters of principle, which her critics called stubbornness and her admirers called integrity, ultimately cost her the election.",
+    answerIndex: 1,
+    hint: "The main verb is “cost.” What cost her the election?",
+    explanation: "“Refusal” is the simple subject of “cost.” “Her” is a possessive modifier, “to compromise” is an infinitive modifying “refusal,” and “critics” and “admirers” are subjects inside the relative clause." },
+
+  { id: 28,
+    sentence: "Into the crowded courtroom, past the reporters jostling for position near the door, strode the defendant, a woman whose calm demeanor surprised everyone present.",
+    answerIndex: 15,
+    hint: "The verb “strode” comes before its subject. Who strode into the courtroom? Pick the first noun that names her.",
+    explanation: "“Defendant” is the simple subject of “strode.” “Woman” is an appositive that renames the defendant; an appositive is never the simple subject. “Demeanor” is the subject of the “whose” clause." },
+
+  { id: 29,
+    sentence: "Learning to accept criticism gracefully, a skill that few people master early in life, often distinguishes successful leaders from merely ambitious ones.",
+    answerIndex: 0,
+    hint: "“A skill…” is an appositive. What does it rename?",
+    explanation: "“Learning” is a gerund and the simple subject of “distinguishes.” “Skill” is an appositive renaming the gerund phrase, and “people” is the subject of the relative clause." },
+
+  { id: 30,
+    sentence: "Upon the ancient walls of the citadel, weathered by centuries of wind and rain, still hang the tattered banners of a kingdom long forgotten.",
+    answerIndex: 18,
+    hint: "The verb “hang” comes before the subject. What still hangs on the walls?",
+    explanation: "“Banners” is the simple subject of “hang.” In normal order: “The tattered banners … still hang upon the ancient walls.” “Walls,” “citadel,” and “kingdom” are objects of prepositions." },
+
+  { id: 31,
+    sentence: "The idea that the universe might be expanding, first proposed by a few bold astronomers in the 1920s, was initially met with considerable skepticism by the scientific establishment.",
+    answerIndex: 1,
+    hint: "The main verb is “was met.” What was met with skepticism?",
+    explanation: "“Idea” is the simple subject of “was met.” The clause “that the universe might be expanding” explains the idea; “universe” is only its subject. “Astronomers” is the object of “by.”" },
+
+  { id: 32,
+    sentence: "Rarely does a single experiment, no matter how carefully designed or how rigorously executed, settle a scientific debate that has persisted for generations.",
+    answerIndex: 4,
+    hint: "“Rarely” inverts the sentence. Find “does … settle.” What rarely settles a debate?",
+    explanation: "“Experiment” is the simple subject of “does … settle.” The phrase between the commas is an interruption, and “debate” is the direct object." },
+
+  { id: 33,
+    sentence: "The scent of jasmine drifting through the open windows of the villa reminded the elderly poet of the summers he had spent there as a boy.",
+    answerIndex: 1,
+    hint: "The main verb is “reminded.” What reminded the poet?",
+    explanation: "“Scent” is the simple subject of “reminded.” “Jasmine” is the object of “of,” “drifting” is a participle (not the main verb), and “poet” is the direct object." },
+
+  { id: 34,
+    sentence: "Such was the fury of the storm that even the oldest fishermen in the village, men who had weathered countless gales, refused to leave the harbor.",
+    answerIndex: 3,
+    hint: "Restore normal order: “The ____ of the storm was such that…” The fishermen belong to the dependent “that” clause.",
+    explanation: "“Fury” is the simple subject of the main verb “was.” The sentence inverts “The fury of the storm was such that…” “Fishermen” is the subject of the dependent result clause “that … refused to leave the harbor.”" },
+
+  { id: 35,
+    sentence: "Because the bridge had been closed for repairs and the ferry was not running, the shipment of medical supplies that the clinic urgently needed arrived three days late.",
+    answerIndex: 15,
+    hint: "Skip the “Because” clause. What arrived three days late?",
+    explanation: "“Shipment” is the simple subject of “arrived.” “Bridge” and “ferry” are subjects in the dependent “Because” clause, “supplies” is the object of “of,” and “clinic” is the subject of the relative clause." },
+
+  { id: 36,
+    sentence: "Behind the elaborate facade of the old opera house, which tourists photograph by the hundreds every day, stands a crumbling structure that engineers have declared unsafe.",
+    answerIndex: 20,
+    hint: "The verb “stands” comes before its subject. What stands behind the facade?",
+    explanation: "“Structure” is the simple subject of “stands.” In normal order: “A crumbling structure stands behind the elaborate facade.” “Tourists” and “engineers” are subjects of relative clauses." },
+
+  { id: 37,
+    sentence: "The willingness of ordinary citizens to question authority, which some historians regard as the foundation of democratic society, has been tested repeatedly throughout history.",
+    answerIndex: 1,
+    hint: "The verb “has been tested” is singular. “Citizens” is plural. What has been tested?",
+    explanation: "“Willingness” is the simple subject of “has been tested.” “Citizens” is the object of “of,” and “historians” is the subject of the relative clause." },
+
+  { id: 38,
+    sentence: "Thy kindness, gentle friend, though thou knowest it not, hath softened a heart that sorrow had long ago turned to stone.",
+    answerIndex: 1,
+    hint: "“Hath softened” means “has softened.” The person being spoken to is addressed directly, not the subject. What has softened a heart?",
+    explanation: "“Kindness” is the simple subject of “hath softened.” “Friend” is a noun of direct address, “thou” (“you”) is the subject of the dependent “though” clause, and “sorrow” is the subject of the relative clause." },
+
+  { id: 39,
+    sentence: "To the surprise of everyone in attendance, including the candidate's own advisers, the speech that had been expected to last twenty minutes stretched on for nearly two hours.",
+    answerIndex: 13,
+    hint: "Skip the introductory phrase. What stretched on for two hours?",
+    explanation: "“Speech” is the simple subject of “stretched.” “Everyone” and “advisers” sit inside prepositional phrases, and “that” begins a relative clause modifying “speech.”" },
+
+  { id: 40,
+    sentence: "Walking through the ruins of the ancient city at sunset, the archaeologist felt a profound connection to the people who had once lived there.",
+    answerIndex: 11,
+    hint: "Unlike some -ing openers, this one is followed by a comma and then a noun that does the action. Who felt a connection?",
+    explanation: "“Archaeologist” is the simple subject of “felt.” Here “Walking … sunset” is a participial phrase that modifies the subject rather than a gerund acting as the subject. Compare this to sentences where nothing follows the -ing phrase but the verb." },
+
+  { id: 41,
+    sentence: "Why should a nation that spends billions of dollars on military equipment every year struggle to fund the schools in which its future citizens are educated?",
+    answerIndex: 3,
+    hint: "Turn the question into a statement: “A ____ should struggle to fund the schools.”",
+    explanation: "“Nation” is the simple subject of “should … struggle.” “That spends billions…” is a relative clause, and “citizens” is the subject of the clause “in which its future citizens are educated.”" },
+
+  { id: 42,
+    sentence: "So intricate were the patterns woven into the ancient tapestry, which had hung in the cathedral for six centuries, that the conservators needed nearly a decade to restore it.",
+    answerIndex: 4,
+    hint: "Restore normal order: “The ____ were so intricate that…”",
+    explanation: "“Patterns” is the simple subject of “were.” The sentence inverts “The patterns … were so intricate that…” “Conservators” is the subject of the dependent result clause." },
+
+  { id: 43,
+    sentence: "The decision by the city council to demolish the historic theater, which had hosted performances by some of the century's greatest actors, provoked outrage among residents.",
+    answerIndex: 1,
+    hint: "The main verb is “provoked.” Did the council provoke outrage, or did something the council made?",
+    explanation: "“Decision” is the simple subject of “provoked.” “Council” is the object of “by,” and “theater” is the object of the infinitive “to demolish.”" },
+
+  { id: 44,
+    sentence: "A series of unexplained power outages, each lasting only a few minutes but occurring with unsettling regularity, has left the residents of the eastern district anxious and frustrated.",
+    answerIndex: 1,
+    hint: "The verb “has left” is singular. What has left the residents anxious?",
+    explanation: "“Series” is the simple subject of “has left.” “Outages” is the object of “of,” and the phrase between the commas describes the outages." },
+
+  { id: 45,
+    sentence: "Gone are the days when a single salary could support a family of five, purchase a home, and still leave enough money for an annual vacation.",
+    answerIndex: 3,
+    hint: "Restore normal order: “The ____ are gone.”",
+    explanation: "“Days” is the simple subject of “are.” The sentence inverts “The days … are gone.” “Salary” is the subject of the dependent “when” clause." },
+
+  { id: 46,
+    sentence: "Somewhere in the vast archives of the national library, among millions of documents that no scholar has yet catalogued, lies the answer to a mystery that has baffled historians for centuries.",
+    answerIndex: 21,
+    hint: "The verb “lies” comes before its subject. What lies somewhere in the archives?",
+    explanation: "“Answer” is the simple subject of “lies.” In normal order: “The answer to a mystery lies somewhere in the archives.” “Scholar” is the subject of a relative clause, and “mystery” is the object of “to.”" },
+
+  { id: 47,
+    sentence: "Few of the travelers who set out across the desert that summer, lured by rumors of gold in the distant hills, ever returned to tell their stories.",
+    answerIndex: 0,
+    hint: "The noun after “of” is never the subject. Look at the very first word.",
+    explanation: "“Few” is an indefinite pronoun and the simple subject of “returned.” “Travelers” is the object of “of,” and “who” begins a relative clause." },
+
+  { id: 48,
+    sentence: "The ability to distinguish between reliable sources and mere propaganda, increasingly important in an age of instant communication, is rarely taught in a systematic way.",
+    answerIndex: 1,
+    hint: "The main verb is “is taught.” What is rarely taught?",
+    explanation: "“Ability” is the simple subject of “is taught.” “To distinguish…” is an infinitive phrase modifying “ability,” and “sources” and “propaganda” are objects of the preposition “between.”" },
+
+  { id: 49,
+    sentence: "Blessed are they who, having little of their own, nevertheless give freely to strangers in need.",
+    answerIndex: 2,
+    hint: "This is an old-fashioned inversion. Restore normal order: “____ are blessed.”",
+    explanation: "“They” is the simple subject of “are.” In normal order: “They who … give freely are blessed.” “Who” is the subject of the dependent relative clause, not of the main clause." },
+
+  { id: 50,
+    sentence: "During the long and bitter winter of that year, when food was scarce and fuel was scarcer still, the generosity of a single farmer kept dozens of families from starvation.",
+    answerIndex: 19,
+    hint: "Skip the introductory phrase and the “when” clause. What kept the families from starvation?",
+    explanation: "“Generosity” is the simple subject of “kept.” “Food” and “fuel” are subjects in the dependent “when” clause, and “farmer” is the object of “of.”" }
+];
+
+// ---------- State ----------
+const state = {
+  index: 0,
+  completed: 0,
+  firstTry: 0,
+  streak: 0,
+  bestStreak: 0,
+  wrongPicks: new Set(),
+  solved: false
+};
+
+// ---------- Elements ----------
+const $ = id => document.getElementById(id);
+const els = {
+  practice: $("practice"), results: $("results"),
+  qNum: $("qNum"), qTotal: $("qTotal"), bar: $("bar"), barWrap: $("barWrap"),
+  attemptInfo: $("attemptInfo"),
+  statFirst: $("statFirst"), statStreak: $("statStreak"), statPct: $("statPct"),
+  sentence: $("sentence"), feedback: $("feedback"), nextBtn: $("nextBtn"),
+  resTitle: $("resTitle"), resPct: $("resPct"), resDone: $("resDone"),
+  resFirst: $("resFirst"), resBest: $("resBest"), resMsg: $("resMsg"), againBtn: $("againBtn")
+};
+
+// Split a token into leading punctuation, the word itself, and trailing punctuation.
+function splitToken(token) {
+  const m = token.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u);
+  return { lead: m[1], word: m[2], trail: m[3] };
+}
+
+function pct(a, b) { return b === 0 ? null : Math.round((a / b) * 100); }
+
+function updateStats() {
+  els.statFirst.textContent = state.firstTry;
+  els.statStreak.textContent = state.streak;
+  const p = pct(state.firstTry, state.completed);
+  els.statPct.textContent = p === null ? "–" : p + "%";
+  const total = QUESTIONS.length;
+  els.bar.style.width = (state.completed / total * 100) + "%";
+  els.barWrap.setAttribute("aria-valuemax", total);
+  els.barWrap.setAttribute("aria-valuenow", state.completed);
+}
+
+function addMsg(kind, title, text) {
+  const box = document.createElement("div");
+  box.className = "msg " + kind;
+  const t = document.createElement("span");
+  t.className = "title";
+  t.textContent = title;
+  box.appendChild(t);
+  if (text) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    box.appendChild(p);
+  }
+  els.feedback.appendChild(box);
+}
+
+function renderFeedback(lastWasWrong) {
+  const q = QUESTIONS[state.index];
+  els.feedback.innerHTML = "";
+  if (state.solved) {
+    const msgs = ["Correct!", "Nice work!", "Exactly right!", "You got it!"];
+    const title = state.wrongPicks.size === 0
+      ? msgs[state.completed % msgs.length]
+      : "Correct! You found it.";
+    addMsg("good", title, q.explanation);
+    return;
+  }
+  if (lastWasWrong) addMsg("bad", "Not quite. Try again!");
+  if (state.wrongPicks.size >= 2) addMsg("hint", "Hint", q.hint);
+}
+
+function renderAttemptInfo() {
+  const n = state.wrongPicks.size;
+  els.attemptInfo.textContent = n === 0 ? "" : n + (n === 1 ? " miss" : " misses");
+}
+
+function renderQuestion() {
+  const q = QUESTIONS[state.index];
+  state.wrongPicks = new Set();
+  state.solved = false;
+
+  els.qNum.textContent = state.index + 1;
+  els.qTotal.textContent = QUESTIONS.length;
+  els.sentence.innerHTML = "";
+  els.feedback.innerHTML = "";
+  els.nextBtn.disabled = true;
+  els.nextBtn.textContent = state.index === QUESTIONS.length - 1 ? "See Results →" : "Next Sentence →";
+  renderAttemptInfo();
+
+  const tokens = q.sentence.split(" ");
+  tokens.forEach((tok, i) => {
+    const { lead, word, trail } = splitToken(tok);
+    if (lead) els.sentence.appendChild(punct(lead));
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "word";
+    btn.textContent = word;
+    btn.dataset.index = i;
+    btn.addEventListener("click", () => choose(i, btn));
+    els.sentence.appendChild(btn);
+    if (trail) els.sentence.appendChild(punct(trail));
+    if (i < tokens.length - 1) els.sentence.appendChild(document.createTextNode(" "));
+  });
+  updateStats();
+}
+
+function punct(text) {
+  const s = document.createElement("span");
+  s.className = "punct";
+  s.setAttribute("aria-hidden", "true");
+  s.textContent = text;
+  return s;
+}
+
+function choose(i, btn) {
+  if (state.solved) return;
+  const q = QUESTIONS[state.index];
+
+  if (i === q.answerIndex) {
+    state.solved = true;
+    btn.classList.add("correct");
+    btn.setAttribute("aria-label", btn.textContent + " (correct)");
+    state.completed++;
+    if (state.wrongPicks.size === 0) {
+      state.firstTry++;
+      state.streak++;
+      state.bestStreak = Math.max(state.bestStreak, state.streak);
+    } else {
+      state.streak = 0;
+    }
+    els.sentence.querySelectorAll(".word").forEach(b => b.disabled = true);
+    renderFeedback(false);
+    updateStats();
+    els.nextBtn.disabled = false;
+    els.nextBtn.focus();
+    return;
+  }
+
+  // Re-clicking an already-marked wrong word does not count as a new attempt.
+  if (state.wrongPicks.has(i)) {
+    renderFeedback(true);
+    return;
+  }
+  state.wrongPicks.add(i);
+  btn.classList.add("wrong");
+  btn.setAttribute("aria-label", btn.textContent + " (incorrect)");
+  renderAttemptInfo();
+  renderFeedback(true);
+}
+
+function next() {
+  if (!state.solved) return;
+  if (state.index < QUESTIONS.length - 1) {
+    state.index++;
+    renderQuestion();
+    const first = els.sentence.querySelector(".word");
+    if (first) first.focus({ preventScroll: true });
+    els.practice.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    showResults();
+  }
+}
+
+function showResults() {
+  updateStats();
+  const p = pct(state.firstTry, state.completed) ?? 0;
+  els.resPct.textContent = p + "%";
+  els.resDone.textContent = state.completed;
+  els.resFirst.textContent = state.firstTry;
+  els.resBest.textContent = state.bestStreak;
+
+  let title, msg;
+  if (p >= 90) {
+    title = "Outstanding!";
+    msg = "You spotted the simple subject through inversions, gerunds, and long clauses. Tricky SAT sentences won't fool you.";
+  } else if (p >= 70) {
+    title = "Great work!";
+    msg = "You've got a strong handle on simple subjects. Practice again to sharpen your eye for inverted sentences and appositives.";
+  } else if (p >= 50) {
+    title = "Solid progress!";
+    msg = "These sentences are hard on purpose. Keep stripping away prepositional phrases and dependent clauses, and your accuracy will climb.";
+  } else {
+    title = "You finished all " + state.completed + " sentences!";
+    msg = "That takes persistence. Remember to find the main verb first, then ask who or what is doing it. Each run will get easier.";
+  }
+  els.resTitle.textContent = title;
+  els.resMsg.textContent = msg;
+
+  els.practice.classList.add("hidden");
+  els.results.classList.remove("hidden");
+  els.againBtn.focus();
+}
+
+function restart() {
+  Object.assign(state, { index: 0, completed: 0, firstTry: 0, streak: 0, bestStreak: 0 });
+  els.results.classList.add("hidden");
+  els.practice.classList.remove("hidden");
+  renderQuestion();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+els.nextBtn.addEventListener("click", next);
+els.againBtn.addEventListener("click", restart);
+renderQuestion();
+</script>
+</body>
+</html>
